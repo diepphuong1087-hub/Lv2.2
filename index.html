@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chinese Budding Reader</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;700;800&family=Nunito:wght@400;600;700;800&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS Config -->
+    <script>
+        tailwind = {
+            config: {
+                theme: {
+                    extend: {
+                        colors: {
+                            appGreen: '#0F5132',
+                            appYellow: '#F5B700',
+                            appPink: '#C2185B',
+                            appCream: '#FFF8E1',
+                        },
+                        fontFamily: {
+                            sans: ['Nunito', 'sans-serif'],
+                            title: ['Baloo 2', 'cursive'],
+                            hanzi: ['"KaiTi"', '"STKaiti"', '"DFKai-SB"', '"Noto Serif SC"', 'serif'],
+                        },
+                        boxShadow: {
+                            'card': '0 4px 14px 0 rgba(0, 0, 0, 0.05)',
+                            'btn': '0 4px 0 0 rgba(0,0,0,0.1)',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            background-color: theme('colors.appCream');
+            color: #333;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .hanzi-display {
+            font-family: theme('fontFamily.hanzi');
+            font-weight: normal; /* Đảm bảo chữ Hán không bị in đậm để hiện đúng nét Khải thể */
+        }
+
+        /* Shake animation for incorrect answers */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            border-color: #EF4444 !important;
+            background-color: #FEF2F2 !important;
+        }
+
+        .matched {
+            background-color: #D1FAE5 !important;
+            border-color: #10B981 !important;
+            color: #065F46 !important;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        
+        .selected {
+            border-color: theme('colors.appYellow') !important;
+            background-color: #FEF3C7 !important;
+            transform: scale(1.02);
+        }
+
+        /* Button click effect */
+        .btn-press:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        /* Hide scrollbar for clean horizontal scrolling */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- Data ---
+        const lessonsData = [
+            { id: 1, icon: "🐓", mainCharacter: { hanzi: "叫", pinyin: "jiào", english: "to call / to shout" }, titleZh: "谁在叫", titlePinyin: "shuí zài jiào", titleEn: "Who is calling?", vocabulary: [ { hanzi: "谁", pinyin: "shuí", english: "who" }, { hanzi: "叫", pinyin: "jiào", english: "call / shout" }, { hanzi: "大家", pinyin: "dà jiā", english: "everyone" }, { hanzi: "家", pinyin: "jiā", english: "home" }, { hanzi: "听见", pinyin: "tīng jiàn", english: "hear" }, { hanzi: "门", pinyin: "mén", english: "door" } ], reading: [ { zh: "大家都在自己的家。", pinyin: "dà jiā dōu zài zì jǐ de jiā.", english: "Everyone is at home." }, { zh: "谁在叫？", pinyin: "shuí zài jiào?", english: "Who is calling?" }, { zh: "大家都听见了。", pinyin: "dà jiā dōu tīng jiàn le.", english: "Everyone has heard." }, { zh: "开了门，天气很好。", pinyin: "kāi le mén, tiān qì hěn hǎo.", english: "I open the door. The weather is nice." }, { zh: "他在叫大家起来。", pinyin: "tā zài jiào dà jiā qǐ lái.", english: "He is telling everyone to get up." } ] },
+            { id: 2, icon: "🌱", mainCharacter: { hanzi: "青", pinyin: "qīng", english: "green / blue-green" }, titleZh: "青草地", titlePinyin: "qīng cǎo dì", titleEn: "Green grass", vocabulary: [ { hanzi: "我们", pinyin: "wǒ men", english: "we / us" }, { hanzi: "青草地", pinyin: "qīng cǎo dì", english: "green grass" }, { hanzi: "玩", pinyin: "wán", english: "play" }, { hanzi: "小白兔", pinyin: "xiǎo bái tù", english: "little white rabbit" }, { hanzi: "水果", pinyin: "shuǐ guǒ", english: "fruit" } ], reading: [ { zh: "我们在青草地上玩。", pinyin: "wǒ men zài qīng cǎo dì shàng wán.", english: "We are playing on the green grass." }, { zh: "小白兔，快来呀。", pinyin: "xiǎo bái tù, kuài lái ya.", english: "Little rabbit, come here quickly." }, { zh: "小白兔听见我们叫，", pinyin: "xiǎo bái tù tīng jiàn wǒ men jiào,", english: "The rabbit hears us call," }, { zh: "就马上跑过来了。", pinyin: "jiù mǎ shàng pǎo guò lái le.", english: "so it comes over at once." }, { zh: "我们给小兔吃水果。", pinyin: "wǒ men gěi xiǎo tù chī shuǐ guǒ.", english: "We give fruit to the rabbit." } ] },
+            { id: 3, icon: "☁️", mainCharacter: { hanzi: "像", pinyin: "xiàng", english: "to look like" }, titleZh: "白云像什么", titlePinyin: "bái yún xiàng shén me", titleEn: "What does the white cloud look like?", vocabulary: [ { hanzi: "白云", pinyin: "bái yún", english: "white cloud" }, { hanzi: "像", pinyin: "xiàng", english: "look like" }, { hanzi: "什么", pinyin: "shén me", english: "what" }, { hanzi: "羊", pinyin: "yáng", english: "goat / sheep" }, { hanzi: "兔子", pinyin: "tù zi", english: "rabbit" }, { hanzi: "风", pinyin: "fēng", english: "wind" } ], reading: [ { zh: "我在青草地上看云。", pinyin: "wǒ zài qīng cǎo dì shàng kàn yún.", english: "I am on the grass, watching the clouds." }, { zh: "白云像什么？", pinyin: "bái yún xiàng shén me?", english: "What does the cloud look like?" }, { zh: "像一只羊，", pinyin: "xiàng yì zhī yáng,", english: "It looks like a goat." }, { zh: "也像一只兔子。", pinyin: "yě xiàng yì zhī tù zi.", english: "It also looks like a rabbit." }, { zh: "白云和风在一起跑。", pinyin: "bái yún hé fēng zài yì qǐ pǎo.", english: "The cloud is racing with the wind." } ] },
+            { id: 4, icon: "☀️", mainCharacter: { hanzi: "阳", pinyin: "yáng", english: "sun / positive" }, titleZh: "太阳", titlePinyin: "tài yáng", titleEn: "The sun", vocabulary: [ { hanzi: "太阳", pinyin: "tài yáng", english: "sun" }, { hanzi: "红红的", pinyin: "hóng hóng de", english: "bright red" }, { hanzi: "出来", pinyin: "chū lái", english: "come out" }, { hanzi: "大地", pinyin: "dà dì", english: "land / earth" }, { hanzi: "回家", pinyin: "huí jiā", english: "go home" } ], reading: [ { zh: "红红的太阳出来了。", pinyin: "hóng hóng de tài yáng chū lái le.", english: "The bright sun has come out." }, { zh: "太阳看着大地。", pinyin: "tài yáng kàn zhe dà dì.", english: "The sun is looking down." }, { zh: "太阳要下山了。", pinyin: "tài yáng yào xià shān le.", english: "The sun is setting." }, { zh: "小朋友也要回家了。", pinyin: "xiǎo péng yǒu yě yào huí jiā le.", english: "Little children also have to go home." } ] },
+            { id: 5, icon: "🐦", mainCharacter: { hanzi: "唱", pinyin: "chàng", english: "to sing" }, titleZh: "小鸟高唱", titlePinyin: "xiǎo niǎo gāo chàng", titleEn: "The bird sings loudly", vocabulary: [ { hanzi: "小鸟", pinyin: "xiǎo niǎo", english: "little bird" }, { hanzi: "高唱", pinyin: "gāo chàng", english: "sing loudly" }, { hanzi: "天气", pinyin: "tiān qì", english: "weather" }, { hanzi: "树上", pinyin: "shù shàng", english: "on the tree" }, { hanzi: "好听", pinyin: "hǎo tīng", english: "pleasant to hear" } ], reading: [ { zh: "我开门就看见太阳。", pinyin: "wǒ kāi mén jiù kàn jiàn tài yáng.", english: "I open the door and see the sun." }, { zh: "天气这么好，", pinyin: "tiān qì zhè me hǎo,", english: "The weather is so nice," }, { zh: "小鸟在树上高唱。", pinyin: "xiǎo niǎo zài shù shàng gāo chàng.", english: "that the bird is singing loudly on the tree." }, { zh: "太阳出，青草长！", pinyin: "tài yáng chū, qīng cǎo zhǎng!", english: "The sun comes out, the grass grows!" }, { zh: "小鸟唱得真好听。", pinyin: "xiǎo niǎo chàng de zhēn hǎo tīng.", english: "How beautifully the bird sings." } ] },
+            { id: 6, icon: "🎵", mainCharacter: { hanzi: "歌", pinyin: "gē", english: "song" }, titleZh: "一起唱歌", titlePinyin: "yì qǐ chàng gē", titleEn: "Sing together", vocabulary: [ { hanzi: "唱歌", pinyin: "chàng gē", english: "sing a song" }, { hanzi: "小朋友", pinyin: "xiǎo péng yǒu", english: "children" }, { hanzi: "开心", pinyin: "kāi xīn", english: "happy" }, { hanzi: "天空", pinyin: "tiān kōng", english: "sky" }, { hanzi: "大家", pinyin: "dà jiā", english: "everyone" } ], reading: [ { zh: "小鸟在树上唱歌。", pinyin: "xiǎo niǎo zài shù shàng chàng gē.", english: "The bird is singing on the tree." }, { zh: "小朋友也在唱歌。", pinyin: "xiǎo péng yǒu yě zài chàng gē.", english: "The children are also singing." }, { zh: "他们唱得真开心。", pinyin: "tā men chàng de zhēn kāi xīn.", english: "How happily they sing." }, { zh: "太阳在高高的天上，", pinyin: "tài yáng zài gāo gāo de tiān shàng,", english: "The sun is high up in the sky," }, { zh: "看着大家一起唱歌。", pinyin: "kàn zhe dà jiā yì qǐ chàng gē.", english: "watching everybody sing." } ] },
+            { id: 7, icon: "🏃", mainCharacter: { hanzi: "能", pinyin: "néng", english: "can / be able to" }, titleZh: "我能跑", titlePinyin: "wǒ néng pǎo", titleEn: "I can run", vocabulary: [ { hanzi: "能", pinyin: "néng", english: "can" }, { hanzi: "跑", pinyin: "pǎo", english: "run" }, { hanzi: "很快", pinyin: "hěn kuài", english: "very fast" }, { hanzi: "飞", pinyin: "fēi", english: "fly" }, { hanzi: "高", pinyin: "gāo", english: "high" } ], reading: [ { zh: "我能跑得很快，", pinyin: "wǒ néng pǎo de hěn kuài,", english: "I can run very fast," }, { zh: "快得像小鸟飞。", pinyin: "kuài de xiàng xiǎo niǎo fēi.", english: "as fast as the birds can fly." }, { zh: "小鸟能唱歌。", pinyin: "xiǎo niǎo néng chàng gē.", english: "The bird can sing." }, { zh: "小鸟还能飞得很高，", pinyin: "xiǎo niǎo hái néng fēi de hěn gāo,", english: "The bird can also fly very high," }, { zh: "高到云里去了。", pinyin: "gāo dào yún lǐ qù le.", english: "high up into the clouds." } ] },
+            { id: 8, icon: "🐤", mainCharacter: { hanzi: "鸡", pinyin: "jī", english: "chicken / chick" }, titleZh: "小鸡", titlePinyin: "xiǎo jī", titleEn: "The chick", vocabulary: [ { hanzi: "小鸡", pinyin: "xiǎo jī", english: "chick" }, { hanzi: "爸爸", pinyin: "bà ba", english: "father" }, { hanzi: "妈妈", pinyin: "mā ma", english: "mother" }, { hanzi: "自己", pinyin: "zì jǐ", english: "by oneself" }, { hanzi: "喝水", pinyin: "hē shuǐ", english: "drink water" } ], reading: [ { zh: "青草地上有一只小鸡。", pinyin: "qīng cǎo dì shàng yǒu yì zhī xiǎo jī.", english: "There is a chick on the grass." }, { zh: "小鸡不像爸爸妈妈。", pinyin: "xiǎo jī bú xiàng bà ba mā ma.", english: "The chick does not look like its mother or father." }, { zh: "小鸡能自己跑。", pinyin: "xiǎo jī néng zì jǐ pǎo.", english: "The chick can run on its own." }, { zh: "他还能自己喝水。", pinyin: "tā hái néng zì jǐ hē shuǐ.", english: "It can also drink on its own." }, { zh: "小鸡会唱歌吗？", pinyin: "xiǎo jī huì chàng gē ma?", english: "Does the chick know how to sing?" } ] },
+            { id: 9, icon: "🪢", mainCharacter: { hanzi: "跳", pinyin: "tiào", english: "jump" }, titleZh: "跳", titlePinyin: "tiào", titleEn: "Jump", vocabulary: [ { hanzi: "跳", pinyin: "tiào", english: "jump" }, { hanzi: "最多", pinyin: "zuì duō", english: "the most" }, { hanzi: "最高", pinyin: "zuì gāo", english: "the highest" }, { hanzi: "玩", pinyin: "wán", english: "play" }, { hanzi: "水果", pinyin: "shuǐ guǒ", english: "fruit" } ], reading: [ { zh: "大家在叫着笑着。", pinyin: "dà jiā zài jiào zhe xiào zhe.", english: "Everyone is shouting and laughing." }, { zh: "看谁跳得最多？", pinyin: "kàn shuí tiào de zuì duō?", english: "Let us see who can jump the most." }, { zh: "看谁跳得最高？", pinyin: "kàn shuí tiào de zuì gāo?", english: "Let us see who can jump the highest." }, { zh: "大家玩得真开心。", pinyin: "dà jiā wán de zhēn kāi xīn.", english: "Everyone is playing happily." }, { zh: "大家一起吃水果。", pinyin: "dà jiā yì qǐ chī shuǐ guǒ.", english: "Everyone is eating fruit together." } ] },
+            { id: 10, icon: "🌸", mainCharacter: { hanzi: "儿", pinyin: "ér", english: "child / suffix" }, titleZh: "花儿在笑", titlePinyin: "huā er zài xiào", titleEn: "The flowers are laughing", vocabulary: [ { hanzi: "花儿", pinyin: "huā er", english: "flowers" }, { hanzi: "笑", pinyin: "xiào", english: "laugh / smile" }, { hanzi: "云儿", pinyin: "yún er", english: "cloud" }, { hanzi: "鸟儿", pinyin: "niǎo er", english: "bird" }, { hanzi: "山边", pinyin: "shān biān", english: "by the mountain" } ], reading: [ { zh: "云儿在风里走。", pinyin: "yún er zài fēng lǐ zǒu.", english: "The cloud is running in the wind." }, { zh: "鸟儿在树上歌唱。", pinyin: "niǎo er zài shù shàng gē chàng.", english: "The bird is singing in the tree." }, { zh: "山边的青草地开着花。", pinyin: "shān biān de qīng cǎo dì kāi zhe huā.", english: "Flowers bloom on the green meadow by the mountain." }, { zh: "朵朵花儿都在笑。", pinyin: "duǒ duǒ huā er dōu zài xiào.", english: "Every flower is laughing." }, { zh: "小鸡对着花儿叫。", pinyin: "xiǎo jī duì zhe huā er jiào.", english: "The chick chirps at the flowers." } ] },
+            { id: 11, icon: "🌞", mainCharacter: { hanzi: "样", pinyin: "yàng", english: "same / kind / appearance" }, titleZh: "大家爱太阳", titlePinyin: "dà jiā ài tài yáng", titleEn: "Everyone loves the sun", vocabulary: [ { hanzi: "一样", pinyin: "yí yàng", english: "the same" }, { hanzi: "爱", pinyin: "ài", english: "love" }, { hanzi: "太阳", pinyin: "tài yáng", english: "sun" }, { hanzi: "青草", pinyin: "qīng cǎo", english: "green grass" }, { hanzi: "花儿", pinyin: "huā er", english: "flowers" } ], reading: [ { zh: "小鸡和小鸟一样会跳。", pinyin: "xiǎo jī hé xiǎo niǎo yí yàng huì tiào.", english: "The chick can jump, just like the bird." }, { zh: "可是小鸡不能飞。", pinyin: "kě shì xiǎo jī bù néng fēi.", english: "But the chick cannot fly." }, { zh: "青草长在地上。", pinyin: "qīng cǎo zhǎng zài dì shàng.", english: "Green grass grows on land." }, { zh: "花儿也一样长在地上。", pinyin: "huā er yě yí yàng zhǎng zài dì shàng.", english: "Flowers grow on land too." }, { zh: "大家都一样爱太阳。", pinyin: "dà jiā dōu yí yàng ài tài yáng.", english: "Everyone loves the sun in the same way." } ] },
+            { id: 12, icon: "🎨", mainCharacter: { hanzi: "色", pinyin: "sè", english: "color" }, titleZh: "像不像", titlePinyin: "xiàng bù xiàng", titleEn: "Do they look alike?", vocabulary: [ { hanzi: "颜色", pinyin: "yán sè", english: "color" }, { hanzi: "红色", pinyin: "hóng sè", english: "red" }, { hanzi: "青色", pinyin: "qīng sè", english: "green" }, { hanzi: "白色", pinyin: "bái sè", english: "white" }, { hanzi: "像不像", pinyin: "xiàng bù xiàng", english: "do they look alike" } ], reading: [ { zh: "这里的花是红色的。", pinyin: "zhè lǐ de huā shì hóng sè de.", english: "The flowers here are red." }, { zh: "地上的草是青色的。", pinyin: "dì shàng de cǎo shì qīng sè de.", english: "The grass on land is green." }, { zh: "白云和白兔一样，", pinyin: "bái yún hé bái tù yí yàng,", english: "The rabbit is the same as the cloud," }, { zh: "是白色的。", pinyin: "shì bái sè de.", english: "They are both white." }, { zh: "你看，像不像？", pinyin: "nǐ kàn, xiàng bù xiàng?", english: "You see, do they look alike?" } ] },
+            { id: 13, icon: "👕", mainCharacter: { hanzi: "身", pinyin: "shēn", english: "body" }, titleZh: "好看的花样", titlePinyin: "hǎo kàn de huā yàng", titleEn: "Nice-looking patterns", vocabulary: [ { hanzi: "身上", pinyin: "shēn shàng", english: "on the body" }, { hanzi: "花样", pinyin: "huā yàng", english: "pattern" }, { hanzi: "兔子", pinyin: "tù zi", english: "rabbit" }, { hanzi: "小鸡", pinyin: "xiǎo jī", english: "chick" }, { hanzi: "好看", pinyin: "hǎo kàn", english: "nice-looking" } ], reading: [ { zh: "兔子的花样，", pinyin: "tù zi de huā yàng,", english: "A pattern of rabbits," }, { zh: "在小明的身上。", pinyin: "zài xiǎo míng de shēn shàng.", english: "is on Xiao Ming's body." }, { zh: "小鸡的花样，", pinyin: "xiǎo jī de huā yàng,", english: "A pattern of chicks," }, { zh: "在她们的身上。", pinyin: "zài tā men de shēn shàng.", english: "is on their bodies." }, { zh: "红色和白色都好看。", pinyin: "hóng sè hé bái sè dōu hǎo kàn.", english: "The red one and the white one both look nice." } ] },
+            { id: 14, icon: "➡️", mainCharacter: { hanzi: "吧", pinyin: "ba", english: "suggestion particle" }, titleZh: "那就去吧", titlePinyin: "nà jiù qù ba", titleEn: "Go then", vocabulary: [ { hanzi: "那就", pinyin: "nà jiù", english: "then" }, { hanzi: "去吧", pinyin: "qù ba", english: "go then" }, { hanzi: "想", pinyin: "xiǎng", english: "want / think" }, { hanzi: "听", pinyin: "tīng", english: "listen" }, { hanzi: "妈妈", pinyin: "mā ma", english: "mother" } ], reading: [ { zh: "我想去听小鸟唱歌。", pinyin: "wǒ xiǎng qù tīng xiǎo niǎo chàng gē.", english: "I want to go listen to the bird sing." }, { zh: "那就去吧。", pinyin: "nà jiù qù ba.", english: "Go then." }, { zh: "我想到小明家里去。", pinyin: "wǒ xiǎng dào xiǎo míng jiā lǐ qù.", english: "I want to go to Xiao Ming's house." }, { zh: "那就去吧。", pinyin: "nà jiù qù ba.", english: "Go then." }, { zh: "妈妈会不会也出去？", pinyin: "mā ma huì bú huì yě chū qù?", english: "Will Mother also go out?" } ] },
+            { id: 15, icon: "🔊", mainCharacter: { hanzi: "声", pinyin: "shēng", english: "sound / voice" }, titleZh: "不一样", titlePinyin: "bù yí yàng", titleEn: "Not the same", vocabulary: [ { hanzi: "声音", pinyin: "shēng yīn", english: "sound" }, { hanzi: "歌声", pinyin: "gē shēng", english: "singing voice" }, { hanzi: "叫声", pinyin: "jiào shēng", english: "call / cry" }, { hanzi: "耳朵", pinyin: "ěr duo", english: "ears" }, { hanzi: "不一样", pinyin: "bù yí yàng", english: "not the same" } ], reading: [ { zh: "我听见鸟儿的歌声。", pinyin: "wǒ tīng jiàn niǎo er de gē shēng.", english: "I hear the sound of the bird's singing." }, { zh: "我听见小鸡的叫声。", pinyin: "wǒ tīng jiàn xiǎo jī de jiào shēng.", english: "I hear the sounds of the chick's chirping." }, { zh: "他们的叫声不一样。", pinyin: "tā men de jiào shēng bù yí yàng.", english: "Their calls are not the same." }, { zh: "小兔的耳朵，", pinyin: "xiǎo tù de ěr duo,", english: "The rabbit's ears" }, { zh: "和小羊的也不一样。", pinyin: "hé xiǎo yáng de yě bù yí yàng.", english: "are also not the same as the goat's." } ] },
+            { id: 16, icon: "🐟", mainCharacter: { hanzi: "鱼", pinyin: "yú", english: "fish" }, titleZh: "小鱼", titlePinyin: "xiǎo yú", titleEn: "Little fish", vocabulary: [ { hanzi: "鱼", pinyin: "yú", english: "fish" }, { hanzi: "水里", pinyin: "shuǐ lǐ", english: "in the water" }, { hanzi: "小鱼", pinyin: "xiǎo yú", english: "little fish" }, { hanzi: "小花猫", pinyin: "xiǎo huā māo", english: "little cat" }, { hanzi: "爱吃", pinyin: "ài chī", english: "loves to eat" } ], reading: [ { zh: "水里有鱼。", pinyin: "shuǐ lǐ yǒu yú.", english: "There are fish in the water." }, { zh: "小鱼自己在水里玩。", pinyin: "xiǎo yú zì jǐ zài shuǐ lǐ wán.", english: "The fish are playing on their own in the water." }, { zh: "小花猫爱吃鱼。", pinyin: "xiǎo huā māo ài chī yú.", english: "The cat loves to eat fish." }, { zh: "可是这鱼只能看。", pinyin: "kě shì zhè yú zhǐ néng kàn.", english: "But these fish are only for looking." }, { zh: "小花猫跑开了。", pinyin: "xiǎo huā māo pǎo kāi le.", english: "The cat ran away." } ] },
+            { id: 17, icon: "💧", mainCharacter: { hanzi: "后", pinyin: "hòu", english: "behind / after" }, titleZh: "鱼在水里", titlePinyin: "yú zài shuǐ lǐ", titleEn: "Fish are in the water", vocabulary: [ { hanzi: "后", pinyin: "hòu", english: "behind" }, { hanzi: "身后", pinyin: "shēn hòu", english: "behind me" }, { hanzi: "树", pinyin: "shù", english: "tree" }, { hanzi: "山", pinyin: "shān", english: "mountain" }, { hanzi: "水", pinyin: "shuǐ", english: "water" } ], reading: [ { zh: "我的身后有树。", pinyin: "wǒ de shēn hòu yǒu shù.", english: "There is a tree behind me." }, { zh: "树的后头有山。", pinyin: "shù de hòu tou yǒu shān.", english: "There are mountains behind the tree." }, { zh: "山边有水。", pinyin: "shān biān yǒu shuǐ.", english: "There is water by the mountains." }, { zh: "水里有鱼。", pinyin: "shuǐ lǐ yǒu yú.", english: "There are fish in the water." }, { zh: "鱼在水里真开心呀。", pinyin: "yú zài shuǐ lǐ zhēn kāi xīn ya.", english: "How happy the fish are." } ] },
+            { id: 18, icon: "👶", mainCharacter: { hanzi: "弟", pinyin: "dì", english: "younger brother" }, titleZh: "小弟弟", titlePinyin: "xiǎo dì di", titleEn: "Little brother", vocabulary: [ { hanzi: "小弟弟", pinyin: "xiǎo dì di", english: "little brother" }, { hanzi: "小明", pinyin: "xiǎo míng", english: "Xiao Ming" }, { hanzi: "不能", pinyin: "bù néng", english: "cannot" }, { hanzi: "不会", pinyin: "bú huì", english: "does not know how to" }, { hanzi: "高声笑", pinyin: "gāo shēng xiào", english: "laugh loudly" } ], reading: [ { zh: "小明有个小弟弟。", pinyin: "xiǎo míng yǒu ge xiǎo dì di.", english: "Xiao Ming has a little brother." }, { zh: "小弟弟还真是小。", pinyin: "xiǎo dì di hái zhēn shì xiǎo.", english: "The little brother is very little." }, { zh: "不能跑，也不会跳。", pinyin: "bù néng pǎo, yě bú huì tiào.", english: "He cannot run nor can he jump." }, { zh: "小弟弟爱高声笑。", pinyin: "xiǎo dì di ài gāo shēng xiào.", english: "The little brother loves to laugh loudly." }, { zh: "小弟弟长得像小明。", pinyin: "xiǎo dì di zhǎng de xiàng xiǎo míng.", english: "The little brother looks like Xiao Ming." } ] },
+            { id: 19, icon: "🍎", mainCharacter: { hanzi: "片", pinyin: "piàn", english: "slice / piece" }, titleZh: "弟弟吃水果", titlePinyin: "dì di chī shuǐ guǒ", titleEn: "Little brother eats fruit", vocabulary: [ { hanzi: "片", pinyin: "piàn", english: "slice / piece" }, { hanzi: "水果", pinyin: "shuǐ guǒ", english: "fruit" }, { hanzi: "一片", pinyin: "yí piàn", english: "one slice" }, { hanzi: "又一片", pinyin: "yòu yí piàn", english: "one more slice" }, { hanzi: "天上", pinyin: "tiān shàng", english: "in the sky" } ], reading: [ { zh: "小明给弟弟吃水果。", pinyin: "xiǎo míng gěi dì di chī shuǐ guǒ.", english: "Xiao Ming gives fruit to his little brother to eat." }, { zh: "他吃了一片又一片，", pinyin: "tā chī le yí piàn yòu yí piàn,", english: "He eats one slice after another." }, { zh: "身上地上都是水果。", pinyin: "shēn shàng dì shàng dōu shì shuǐ guǒ.", english: "There is fruit all over him and on the floor." }, { zh: "天上有什么？", pinyin: "tiān shàng yǒu shén me?", english: "What is there in the sky?" }, { zh: "天上有一片云。", pinyin: "tiān shàng yǒu yí piàn yún.", english: "There is a cloud in the sky." } ] },
+            { id: 20, icon: "👦", mainCharacter: { hanzi: "哥", pinyin: "gē", english: "older brother" }, titleZh: "哥哥", titlePinyin: "gē ge", titleEn: "Big brother", vocabulary: [ { hanzi: "哥哥", pinyin: "gē ge", english: "big brother" }, { hanzi: "妹妹", pinyin: "mèi mei", english: "little sister" }, { hanzi: "没有", pinyin: "méi yǒu", english: "do not have" }, { hanzi: "只有", pinyin: "zhǐ yǒu", english: "only have" }, { hanzi: "看鱼", pinyin: "kàn yú", english: "look at fish" } ], reading: [ { zh: "他有一个哥哥。", pinyin: "tā yǒu yí ge gē ge.", english: "He has a big brother." }, { zh: "小明是他的哥哥。", pinyin: "xiǎo míng shì tā de gē ge.", english: "Xiao Ming is his big brother." }, { zh: "我没有哥哥。", pinyin: "wǒ méi yǒu gē ge.", english: "I do not have a big brother." }, { zh: "我只有一个妹妹。", pinyin: "wǒ zhǐ yǒu yí ge mèi mei.", english: "I only have a little sister." }, { zh: "我和妹妹在看鱼。", pinyin: "wǒ hé mèi mei zài kàn yú.", english: "My little sister and I are looking at the fish." } ] }
+        ];
+
+        const { useState, useEffect, useRef } = React;
+
+        // --- Utility Functions ---
+        const playAudio = (text) => {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.85; // Slightly slower for kids
+                window.speechSynthesis.cancel(); // Cancel ongoing
+                window.speechSynthesis.speak(utterance);
+            }
+        };
+
+        const shuffleArray = (array) => {
+            let shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        };
+
+        // --- Components ---
+        const MatchingGame = ({ title, leftItems, rightItems, onComplete }) => {
+            const [shuffledLeft, setShuffledLeft] = useState([]);
+            const [shuffledRight, setShuffledRight] = useState([]);
+            const [selectedLeft, setSelectedLeft] = useState(null);
+            const [selectedRight, setSelectedRight] = useState(null);
+            const [matchedPairs, setMatchedPairs] = useState([]);
+            const [shakeId, setShakeId] = useState(null);
+            const [message, setMessage] = useState("");
+
+            useEffect(() => {
+                setShuffledLeft(shuffleArray(leftItems));
+                setShuffledRight(shuffleArray(rightItems));
+                setMatchedPairs([]);
+                setSelectedLeft(null);
+                setSelectedRight(null);
+                setMessage("");
+            }, [leftItems, rightItems]);
+
+            const handleLeftClick = (item) => {
+                if (matchedPairs.includes(item.id)) return;
+                setSelectedLeft(item);
+                checkMatch(item, selectedRight);
+            };
+
+            const handleRightClick = (item) => {
+                if (matchedPairs.includes(item.id)) return;
+                setSelectedRight(item);
+                checkMatch(selectedLeft, item);
+            };
+
+            const checkMatch = (left, right) => {
+                if (left && right) {
+                    if (left.id === right.id) {
+                        setMatchedPairs(prev => [...prev, left.id]);
+                        setSelectedLeft(null);
+                        setSelectedRight(null);
+                        setMessage("Correct! ✅");
+                        setTimeout(() => setMessage(""), 1000);
+                        
+                        if (matchedPairs.length + 1 === leftItems.length) {
+                            setTimeout(onComplete, 1000);
+                        }
+                    } else {
+                        setShakeId(`${left.id}-${right.id}`);
+                        setMessage("Try again! ❌");
+                        setTimeout(() => {
+                            setShakeId(null);
+                            setSelectedLeft(null);
+                            setSelectedRight(null);
+                            setMessage("");
+                        }, 600);
+                    }
+                }
+            };
+
+            return (
+                <div className="bg-white rounded-3xl p-6 shadow-card w-full max-w-4xl mx-auto">
+                    <h3 className="text-2xl font-title text-appPink mb-6 text-center">{title}</h3>
+                    <div className="flex justify-between md:gap-12 gap-4">
+                        {/* Left Column */}
+                        <div className="flex flex-col gap-3 flex-1">
+                            {shuffledLeft.map(item => {
+                                const isMatched = matchedPairs.includes(item.id);
+                                const isSelected = selectedLeft?.id === item.id;
+                                const isShaking = shakeId && shakeId.startsWith(`${item.id}-`);
+                                
+                                return (
+                                    <button
+                                        key={`l-${item.id}`}
+                                        onClick={() => handleLeftClick(item)}
+                                        className={`p-4 rounded-xl text-lg font-semibold border-2 transition-all 
+                                            ${isMatched ? 'matched' : isSelected ? 'selected' : 'border-gray-200 hover:border-appGreen text-gray-700'}
+                                            ${isShaking ? 'shake' : ''} ${item.className || ''}`}
+                                    >
+                                        {item.content}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {/* Right Column */}
+                        <div className="flex flex-col gap-3 flex-1">
+                            {shuffledRight.map(item => {
+                                const isMatched = matchedPairs.includes(item.id);
+                                const isSelected = selectedRight?.id === item.id;
+                                const isShaking = shakeId && shakeId.endsWith(`-${item.id}`);
+
+                                return (
+                                    <button
+                                        key={`r-${item.id}`}
+                                        onClick={() => handleRightClick(item)}
+                                        className={`p-4 rounded-xl text-lg font-semibold border-2 transition-all
+                                            ${isMatched ? 'matched' : isSelected ? 'selected' : 'border-gray-200 hover:border-appYellow text-gray-700'}
+                                            ${isShaking ? 'shake' : ''} ${item.className || ''}`}
+                                    >
+                                        {item.content}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                    <div className="text-center mt-6 h-8 font-bold text-lg text-gray-600">
+                        {message}
+                    </div>
+                </div>
+            );
+        };
+
+        const ListeningGame = ({ sentence, options, onComplete }) => {
+            const [selected, setSelected] = useState(null);
+            const [isCorrect, setIsCorrect] = useState(null);
+
+            const handlePlay = () => playAudio(sentence.zh);
+
+            const handleSelect = (opt) => {
+                setSelected(opt);
+                if (opt.zh === sentence.zh) {
+                    setIsCorrect(true);
+                    setTimeout(onComplete, 1500);
+                } else {
+                    setIsCorrect(false);
+                    setTimeout(() => {
+                        setSelected(null);
+                        setIsCorrect(null);
+                    }, 800);
+                }
+            };
+
+            return (
+                <div className="bg-white rounded-3xl p-6 shadow-card w-full max-w-2xl mx-auto text-center">
+                    <h3 className="text-2xl font-title text-appPink mb-6">Listen and Choose</h3>
+                    
+                    <button 
+                        onClick={handlePlay}
+                        className="bg-appYellow text-white rounded-full w-24 h-24 flex items-center justify-center text-4xl mx-auto mb-8 shadow-btn btn-press hover:bg-yellow-400 transition-colors"
+                    >
+                        🔊
+                    </button>
+
+                    <div className="flex flex-col gap-4">
+                        {options.map((opt, i) => {
+                            const isSelected = selected?.zh === opt.zh;
+                            const btnClass = isSelected 
+                                ? (isCorrect ? 'bg-green-100 border-green-500 text-green-700' : 'shake')
+                                : 'bg-gray-50 border-gray-200 hover:border-appGreen';
+
+                            return (
+                                <button
+                                    key={i}
+                                    onClick={() => handleSelect(opt)}
+                                    className={`p-4 border-2 rounded-xl text-2xl hanzi-display transition-all ${btnClass}`}
+                                >
+                                    {opt.zh}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    
+                    <div className="text-center mt-6 h-8 font-bold text-lg">
+                        {isCorrect === true && <span className="text-green-600">Correct! ✅</span>}
+                        {isCorrect === false && <span className="text-red-500">Try again! ❌</span>}
+                    </div>
+                </div>
+            );
+        };
+
+        const PracticeSection = ({ lesson, onFinish }) => {
+            const [step, setStep] = useState(0);
+
+            // Generate game data based on lesson
+            const exercises = React.useMemo(() => {
+                const ex = [];
+                
+                // 1. Match Vocab: Hanzi -> Pinyin
+                ex.push({
+                    type: 'match',
+                    title: "Match Chinese with Pinyin",
+                    left: lesson.vocabulary.map((v, i) => ({ id: i, content: v.hanzi, className: 'hanzi-display text-2xl text-appGreen' })),
+                    right: lesson.vocabulary.map((v, i) => ({ id: i, content: v.pinyin, className: 'text-xl text-appPink font-semibold' }))
+                });
+
+                // 2. Match Vocab: Hanzi -> English
+                ex.push({
+                    type: 'match',
+                    title: "Match Chinese with English",
+                    left: lesson.vocabulary.map((v, i) => ({ id: i, content: v.hanzi, className: 'hanzi-display text-2xl text-appGreen' })),
+                    right: lesson.vocabulary.map((v, i) => ({ id: i, content: v.english, className: 'text-lg text-gray-700 font-semibold' }))
+                });
+
+                // 3. Match Sentence: Hanzi -> English
+                ex.push({
+                    type: 'match',
+                    title: "Match Sentence with Translation",
+                    left: lesson.reading.slice(0, 4).map((r, i) => ({ id: i, content: r.zh, className: 'hanzi-display text-xl text-appGreen text-left' })),
+                    right: lesson.reading.slice(0, 4).map((r, i) => ({ id: i, content: r.english, className: 'text-sm text-gray-700 text-left' }))
+                });
+
+                // 4. Match Sentence: Pinyin -> Hanzi
+                ex.push({
+                    type: 'match',
+                    title: "Match Pinyin with Chinese",
+                    left: lesson.reading.slice(0, 4).map((r, i) => ({ id: i, content: r.pinyin, className: 'text-md text-appPink text-left font-semibold' })),
+                    right: lesson.reading.slice(0, 4).map((r, i) => ({ id: i, content: r.zh, className: 'hanzi-display text-xl text-appGreen text-left' }))
+                });
+
+                // 5. Match Icon -> Hanzi Sentence (Using random emojis for fun)
+                const emojis = [lesson.icon, "🌟", "🎈", "🎨", "🎵"].slice(0, lesson.reading.length);
+                ex.push({
+                    type: 'match',
+                    title: "Match Icon with Sentence",
+                    left: emojis.map((e, i) => ({ id: i, content: <span className="text-4xl">{e}</span>, className: 'flex justify-center items-center' })),
+                    right: lesson.reading.slice(0, emojis.length).map((r, i) => ({ id: i, content: r.zh, className: 'hanzi-display text-xl text-appGreen text-left' }))
+                });
+
+                // 6. Listen and Choose
+                const targetSentence = lesson.reading[Math.floor(Math.random() * lesson.reading.length)];
+                let otherOptions = lesson.reading.filter(r => r.zh !== targetSentence.zh);
+                otherOptions = shuffleArray(otherOptions).slice(0, 2);
+                const options = shuffleArray([targetSentence, ...otherOptions]);
+
+                ex.push({
+                    type: 'listen',
+                    sentence: targetSentence,
+                    options: options
+                });
+
+                return ex;
+            }, [lesson]);
+
+            const nextStep = () => {
+                if (step < exercises.length - 1) {
+                    setStep(step + 1);
+                } else {
+                    onFinish();
+                }
+            };
+
+            const currentEx = exercises[step];
+
+            return (
+                <div className="py-8 bg-blue-50 rounded-3xl p-4 md:p-8 mt-8 border-4 border-blue-100">
+                    <div className="flex justify-between items-center mb-6">
+                        <h2 className="text-3xl font-title text-blue-800">Practice Area</h2>
+                        <span className="bg-blue-200 text-blue-800 px-4 py-1 rounded-full font-bold">
+                            {step + 1} / {exercises.length}
+                        </span>
+                    </div>
+
+                    {currentEx.type === 'match' && (
+                        <MatchingGame 
+                            key={`match-${step}`}
+                            title={currentEx.title}
+                            leftItems={currentEx.left}
+                            rightItems={currentEx.right}
+                            onComplete={nextStep}
+                        />
+                    )}
+
+                    {currentEx.type === 'listen' && (
+                        <ListeningGame 
+                            key={`listen-${step}`}
+                            sentence={currentEx.sentence}
+                            options={currentEx.options}
+                            onComplete={nextStep}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        const LessonView = ({ lesson, onBack, onCompleteLesson }) => {
+            const [showPractice, setShowPractice] = useState(false);
+            const [isCompleted, setIsCompleted] = useState(false);
+
+            const handlePracticeFinish = () => {
+                setIsCompleted(true);
+                onCompleteLesson(lesson.id);
+            };
+
+            return (
+                <div className="max-w-5xl mx-auto p-4 animate-fadeIn pb-24">
+                    {/* Header */}
+                    <div className="flex justify-between items-center mb-8">
+                        <button 
+                            onClick={onBack}
+                            className="bg-white px-6 py-2 rounded-full shadow-card text-appPink font-bold hover:bg-gray-50 flex items-center gap-2"
+                        >
+                            ⬅️ Back Home
+                        </button>
+                        <div className="text-right">
+                            <span className="text-sm font-bold text-gray-500 uppercase tracking-widest">Lesson {lesson.id}</span>
+                            <h1 className="text-2xl font-title text-appGreen hanzi-display">{lesson.titleZh}</h1>
+                        </div>
+                    </div>
+
+                    {/* Main Content Area */}
+                    {!showPractice ? (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            
+                            {/* Left Col: Character Focus */}
+                            <div className="md:col-span-1 flex flex-col gap-6">
+                                <div className="bg-white rounded-3xl p-8 shadow-card flex flex-col items-center text-center border-b-4 border-appYellow">
+                                    <span className="text-6xl mb-4">{lesson.icon}</span>
+                                    <h2 className="text-gray-500 font-bold uppercase text-sm mb-2">Main Character</h2>
+                                    <div className="text-8xl text-appGreen hanzi-display mb-4 leading-none">
+                                        {lesson.mainCharacter.hanzi}
+                                    </div>
+                                    <div className="text-2xl text-appPink font-bold mb-1">
+                                        {lesson.mainCharacter.pinyin}
+                                    </div>
+                                    <div className="text-lg text-gray-600 mb-6">
+                                        {lesson.mainCharacter.english}
+                                    </div>
+                                    <button 
+                                        onClick={() => playAudio(lesson.mainCharacter.hanzi)}
+                                        className="bg-appYellow text-white w-full py-3 rounded-xl font-bold shadow-btn btn-press"
+                                    >
+                                        🔊 Listen
+                                    </button>
+                                </div>
+
+                                <button 
+                                    onClick={() => setShowPractice(true)}
+                                    className="bg-appPink text-white text-2xl font-title py-6 rounded-3xl shadow-btn btn-press flex flex-col items-center gap-2 hover:bg-pink-600 transition-colors"
+                                >
+                                    <span>🎮</span>
+                                    <span>Start Practice</span>
+                                </button>
+                            </div>
+
+                            {/* Right Col: Reading & Vocab */}
+                            <div className="md:col-span-2 flex flex-col gap-6">
+                                
+                                {/* Reading Story */}
+                                <div className="bg-white rounded-3xl p-6 shadow-card">
+                                    <h2 className="text-2xl font-title text-appGreen border-b-2 border-gray-100 pb-2 mb-4 flex items-center gap-2">
+                                        📖 Reading
+                                    </h2>
+                                    <div className="flex flex-col gap-4">
+                                        {lesson.reading.map((sentence, idx) => (
+                                            <div key={idx} className="bg-gray-50 p-4 rounded-2xl flex flex-col sm:flex-row gap-4 items-start sm:items-center hover:bg-green-50 transition-colors group">
+                                                <div className="flex-1">
+                                                    <div className="text-3xl hanzi-display text-appGreen mb-2 group-hover:text-green-800 transition-colors">{sentence.zh}</div>
+                                                    <div className="text-lg text-appPink font-semibold mb-1">{sentence.pinyin}</div>
+                                                    <div className="text-gray-600">{sentence.english}</div>
+                                                </div>
+                                                <button 
+                                                    onClick={() => playAudio(sentence.zh)}
+                                                    className="bg-white border-2 border-gray-200 text-2xl w-12 h-12 rounded-full flex items-center justify-center hover:border-appYellow hover:bg-yellow-50 transition-all shrink-0 btn-press"
+                                                    title="Listen"
+                                                >
+                                                    🔊
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Vocabulary Review */}
+                                <div className="bg-white rounded-3xl p-6 shadow-card">
+                                    <h2 className="text-2xl font-title text-appYellow border-b-2 border-gray-100 pb-2 mb-4 flex items-center gap-2">
+                                        📝 Vocabulary
+                                    </h2>
+                                    <div className="flex flex-wrap gap-3">
+                                        {lesson.vocabulary.map((vocab, idx) => (
+                                            <button 
+                                                key={idx}
+                                                onClick={() => playAudio(vocab.hanzi)}
+                                                className="bg-yellow-50 border-2 border-yellow-200 p-3 rounded-2xl flex flex-col items-center hover:bg-yellow-100 transition-colors btn-press"
+                                            >
+                                                <span className="text-2xl hanzi-display text-appGreen">{vocab.hanzi}</span>
+                                                <span className="text-sm text-appPink font-bold">{vocab.pinyin}</span>
+                                                <span className="text-xs text-gray-500">{vocab.english}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    ) : (
+                        <div>
+                            {!isCompleted ? (
+                                <PracticeSection lesson={lesson} onFinish={handlePracticeFinish} />
+                            ) : (
+                                <div className="bg-white rounded-3xl p-12 text-center shadow-card mt-8 border-4 border-green-400">
+                                    <div className="text-8xl mb-6">🎉</div>
+                                    <h2 className="text-5xl font-title text-appGreen mb-4">Great job!</h2>
+                                    <p className="text-2xl text-gray-600 mb-8">You have completed Lesson {lesson.id}: {lesson.titleEn}</p>
+                                    <button 
+                                        onClick={onBack}
+                                        className="bg-appGreen text-white px-8 py-4 rounded-full text-2xl font-title shadow-btn btn-press hover:bg-green-800 transition-colors"
+                                    >
+                                        Back to Home
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [currentLesson, setCurrentLesson] = useState(null);
+            const [completedLessons, setCompletedLessons] = useState([]);
+
+            // Load progress from local storage
+            useEffect(() => {
+                const saved = localStorage.getItem('chineseBuddingProgress');
+                if (saved) {
+                    try { setCompletedLessons(JSON.parse(saved)); } catch (e) { }
+                }
+            }, []);
+
+            // Save progress
+            const markLessonComplete = (id) => {
+                const newCompleted = [...new Set([...completedLessons, id])];
+                setCompletedLessons(newCompleted);
+                localStorage.setItem('chineseBuddingProgress', JSON.stringify(newCompleted));
+            };
+
+            const calculateOverallProgress = () => {
+                return Math.round((completedLessons.length / lessonsData.length) * 100);
+            };
+
+            return (
+                <div className="min-h-screen font-sans selection:bg-appYellow selection:text-white pb-12">
+                    
+                    {/* Global Header */}
+                    <header className="bg-appGreen text-white py-6 px-4 shadow-md sticky top-0 z-50">
+                        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+                            <div>
+                                <h1 className="text-3xl font-title font-bold flex items-center gap-2 cursor-pointer" onClick={() => setCurrentLesson(null)}>
+                                    <span className="text-4xl">🐼</span> Chinese Budding Reader
+                                </h1>
+                                <p className="text-green-200 text-sm mt-1">Basic Chinese 500 · Level 2</p>
+                            </div>
+                            
+                            {/* Progress Bar */}
+                            <div className="bg-green-800 rounded-full py-2 px-4 flex items-center gap-3 border border-green-700 w-full sm:w-auto">
+                                <span className="font-bold whitespace-nowrap">Progress: {calculateOverallProgress()}%</span>
+                                <div className="w-full sm:w-32 h-3 bg-green-900 rounded-full overflow-hidden">
+                                    <div 
+                                        className="h-full bg-appYellow transition-all duration-1000 ease-out" 
+                                        style={{ width: `${calculateOverallProgress()}%` }}
+                                    ></div>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="pt-8 px-4">
+                        {currentLesson === null ? (
+                            <div className="max-w-6xl mx-auto animate-fadeIn">
+                                <div className="text-center mb-12">
+                                    <h2 className="text-4xl md:text-5xl font-title text-appGreen mb-4">Let's learn Chinese!</h2>
+                                    <p className="text-xl text-gray-600 max-w-2xl mx-auto">Learn characters, read stories, and play matching games. Choose a lesson below to start.</p>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                    {lessonsData.map(lesson => {
+                                        const isDone = completedLessons.includes(lesson.id);
+                                        return (
+                                            <div 
+                                                key={lesson.id} 
+                                                onClick={() => setCurrentLesson(lesson)}
+                                                className={`bg-white rounded-3xl p-6 shadow-card hover:-translate-y-2 transition-transform cursor-pointer border-b-4 flex flex-col h-full
+                                                    ${isDone ? 'border-green-400 opacity-90' : 'border-appPink'}`}
+                                            >
+                                                <div className="flex justify-between items-start mb-4">
+                                                    <span className="bg-gray-100 text-gray-500 font-bold px-3 py-1 rounded-full text-sm">
+                                                        Lesson {lesson.id}
+                                                    </span>
+                                                    {isDone && <span className="text-green-500 text-2xl" title="Completed">✅</span>}
+                                                </div>
+                                                
+                                                <div className="text-center flex-grow flex flex-col justify-center items-center">
+                                                    <span className="text-5xl mb-2">{lesson.icon}</span>
+                                                    <h3 className="text-4xl text-appGreen hanzi-display mb-1">
+                                                        {lesson.mainCharacter.hanzi}
+                                                    </h3>
+                                                    <p className="text-appPink font-semibold">{lesson.titlePinyin}</p>
+                                                    <p className="text-gray-500 text-sm mt-2">{lesson.titleEn}</p>
+                                                </div>
+
+                                                <button className={`w-full py-3 rounded-xl font-bold mt-6 transition-colors
+                                                    ${isDone ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-appYellow text-white hover:bg-yellow-500 shadow-btn'}`}>
+                                                    {isDone ? 'Review Lesson' : 'Start Lesson'}
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : (
+                            <LessonView 
+                                lesson={currentLesson} 
+                                onBack={() => setCurrentLesson(null)} 
+                                onCompleteLesson={markLessonComplete}
+                            />
+                        )}
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
